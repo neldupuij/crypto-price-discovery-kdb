@@ -1,5 +1,5 @@
 """
-Builds conclusion.pdf at the project root: a short French summary of the three studies
+Builds conclusion_fr.pdf at the project root: a short French summary of the three studies
 (lead-lag, funding, USDC -> BTC routing), with the main figures.
 
 Writes an HTML page in a temporary folder, then prints it with headless Chrome.
@@ -15,7 +15,7 @@ from datetime import date
 
 ROOT = Path(__file__).resolve().parent.parent
 FIG = ROOT / "results" / "figures"
-OUT = ROOT / "conclusion.pdf"
+OUT = ROOT / "conclusion_fr.pdf"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 # numbers read from the result files, not typed by hand

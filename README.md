@@ -8,6 +8,8 @@ This project studies the microstructure of fragmented crypto markets using **KDB
 2. **Markouts**: how much a liquidity provider quoting on a slow venue would lose to informed flow.
 3. **Fair price & market-making simulation**: a cross-venue fair price, and a quoting strategy with inventory control (Avellaneda-Stoikov), compared against a naive quoter.
 
+**Summary:** [conclusion.pdf](conclusion.pdf) (LaTeX source: [conclusion.tex](conclusion.tex); French version: [conclusion_fr.pdf](conclusion_fr.pdf)).
+
 ## Roadmap
 
 - [x] Load Binance spot and USD-M perpetual trades (historical, data.binance.vision)

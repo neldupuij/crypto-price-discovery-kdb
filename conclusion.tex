@@ -1,0 +1,201 @@
+% ============================================================
+% conclusion.tex — English summary of the project
+% Compile from the project folder:  tectonic conclusion.tex
+% (or pdflatex conclusion.tex). Figures are read from results/figures/.
+% Numbers come from results/multiday_summary.csv,
+% results/funding/replication_summary.csv and
+% results/routing/2026-11-01/summary.csv (frozen results).
+% ============================================================
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,margin=17mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{amsmath}
+
+\definecolor{ink}{HTML}{0B0B0B}
+\definecolor{ink2}{HTML}{52514E}
+\definecolor{rule}{HTML}{E4E3DF}
+\definecolor{paper}{HTML}{F3F2EE}
+\definecolor{good}{HTML}{1BAF7A}
+\definecolor{bad}{HTML}{EB6834}
+\definecolor{neutral}{HTML}{8A8984}
+\color{ink}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlist{nosep,leftmargin=*,topsep=2pt,itemsep=2pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}[\vspace{-4pt}{\color{rule}\rule{\linewidth}{0.6pt}}]
+\titlespacing*{\section}{0pt}{12pt}{6pt}
+\titleformat{\subsection}{\normalsize\bfseries}{}{0em}{}
+\titlespacing*{\subsection}{0pt}{8pt}{2pt}
+
+\newtcolorbox{keybox}[1][good]{enhanced,breakable,colback=paper,colframe=paper,
+  borderline west={2.5pt}{0pt}{#1},arc=0pt,outer arc=0pt,
+  left=8pt,right=8pt,top=5pt,bottom=5pt,boxsep=0pt,before skip=6pt,after skip=6pt}
+\newcommand{\bp}{\,bp}
+\newcommand{\note}[1]{{\small\color{ink2}#1}}
+
+\begin{document}
+
+{\LARGE\bfseries Crypto microstructure in kdb+/q --- summary}\par\vspace{3pt}
+\note{Project \texttt{crypto-price-discovery-kdb} $\cdot$ microstructure and economic-feasibility study on historical Binance data $\cdot$ December 2026}
+
+\begin{keybox}
+\textbf{In short.}
+\begin{itemize}
+  \item \textbf{Lead-lag.} Over the eight days studied (1--8 November 2026), moves in the BTCUSDT perpetual trade price precede those of the spot, on each of the eight days. This is a relation observed on trade prices; it does not show an opportunity exploitable at a few milliseconds.
+  \item \textbf{Funding.} The exploratory October effect is \textbf{not replicated under the protocol} (0 replications out of 5, no contradiction; differences from $+0.01$ to $+0.25$\bp, every 95\,\% interval contains 0). The study established no stable price or flow signal on the samples and horizons tested.
+  \item \textbf{USDC $\to$ BTC routing} (one day, savings \textbf{estimated on the books}, fees as scenarios). With no fees, the median favours the indirect route by less than 1\bp{} at 1 and 5\,BTC. At 1\bp{} per leg the median turns negative, but the indirect route is still cheaper in 13\,\% of seconds at 1\,BTC and 33\,\% at 5\,BTC. At 10\bp{} per leg, no gain is observed over the day among the evaluable comparisons.
+\end{itemize}
+The main calculations are written in q (date-partitioned HDB, as-of joins, order-book level walking, day bootstrap); Python is used for downloads and charts.
+\end{keybox}
+
+% ------------------------------------------------------------
+\section{Spot / perpetual lead-lag}
+
+\textbf{Question.} Between the trade prices of BTCUSDT spot and the USD-M perpetual, which moves first?
+
+\textbf{Method.} Binance aggregated trades (\texttt{aggTrades}) from 1 to 8 November 2026, loaded into a date-partitioned HDB. Price on a time grid = last trade at or before that instant (as-of join). Cross-correlation of returns at 100\,ms and 10\,ms, then an event study around large jumps in each market.
+
+\begin{itemize}
+  \item The lead-lag ratio (correlations when the perpetual leads / when the spot leads) is above 1 on each of the 8 days: from \textbf{2.5 to 5.1} at 100\,ms and from 2.7 to 7.3 at 10\,ms.
+  \item Most of the co-movement is contemporaneous at 100\,ms (correlation 0.63--0.70). In the event study, the average spot response to perpetual jumps appears mostly within the first few tens of milliseconds.
+\end{itemize}
+
+\textbf{Checks done.} Calculation repeated separately on each of the 8 days; two resolutions (100\,ms and 10\,ms); event study in both directions (567 perpetual jumps and 677 spot jumps, above 3\bp{} in 10\,ms, at least 1\,s apart, 8 days pooled).\\
+\textbf{Not done:} test on shifted or permuted series, correction for the difference in trade frequency, measurement on best book prices, check of the synchronisation of spot and perpetual timestamps.
+
+\begin{keybox}[neutral]
+\textbf{Limits.}
+\begin{itemize}
+  \item \textbf{Trade frequency and stale prices.} Between two trades the price kept is that of the last trade. The market that trades less often mechanically looks ``late'', which can inflate the ratio.
+  \item \textbf{Time alignment.} Spot and perpetual run on two separate matching engines; the alignment of their timestamps to the millisecond was not checked.
+  \item \textbf{Exploitability.} No latency, no fees, no executable price is taken into account. The result does not show an opportunity exploitable at a few milliseconds.
+  \item Eight consecutive days, one instrument, one venue.
+\end{itemize}
+\end{keybox}
+
+\begin{center}\includegraphics[width=0.95\linewidth]{results/figures/multiday.png}\end{center}
+
+% ------------------------------------------------------------
+\clearpage
+\section{Funding and flows around payments}
+
+\textbf{Question.} Do funding payments (every 8\,h) come with flows compatible with position unwinding, and with a measurable price move?
+
+\textbf{Method.} Exploration on BTCUSDT October 2026, then a \textbf{frozen replication protocol} (SHA fingerprint kept) applied unchanged to 5 new retrospective samples: BTC August--September, ETH August--October. Windows of $\pm$60\,min, comparison with placebo hours, day bootstrap.
+
+\begin{center}
+\rowcolors{2}{white}{paper}
+\begin{tabular}{llll}
+\toprule
+\textbf{Sample} & \textbf{Basis effect, payment $-$ placebo} & \textbf{95\,\% CI} & \textbf{Verdict} \\
+\midrule
+BTC Oct.\ (exploratory) & $+0.29$\bp & $[0.05;\ 0.52]$ & exploratory \\
+BTC Aug. & $+0.01$\bp & $[-0.30;\ 0.34]$ & inconclusive \\
+BTC Sep. & $+0.04$\bp & $[-0.21;\ 0.29]$ & inconclusive \\
+ETH Aug. & $+0.15$\bp & $[-0.08;\ 0.39]$ & inconclusive \\
+ETH Sep. & $+0.25$\bp & $[-0.03;\ 0.53]$ & inconclusive \\
+ETH Oct. & $+0.02$\bp & $[-0.26;\ 0.27]$ & inconclusive \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{keybox}[bad]
+\begin{itemize}
+  \item \textbf{Effect not replicated under the protocol:} 0 replications out of 5, no contradiction, 5 inconclusive.
+  \item \textbf{Magnitudes:} the 5 differences are positive but small, $+0.10$\bp{} on average (from $+0.01$ to $+0.25$\bp), against $+0.29$\bp{} in the exploratory sample; standard deviation per window 1.0 to 1.2\bp. $+0.10$\bp{} is about 10\,USD per million of notional.
+  \item \textbf{Flows:} the secondary measures of perpetual flow asymmetry replicate in no sample (0 out of 5 in each direction).
+  \item The study established no stable price or flow signal on the samples and horizons tested. The funding rate itself is well estimated one hour before payment (correlation 0.96, right sign 96\,\% of the time), which says nothing about a price move.
+  \item \textbf{Limits:} last-trade prices, descriptive analysis; funding stayed between $-1.4$ and $+1$\bp{} per 8\,h, so the high-funding regime is not covered.
+\end{itemize}
+\end{keybox}
+
+\begin{center}\includegraphics[width=0.95\linewidth]{results/figures/funding_replication.png}\end{center}
+
+% ------------------------------------------------------------
+\clearpage
+\section{USDC $\to$ BTC routing}
+
+\textbf{Question.} For the same net quantity of BTC, is buying through USDC $\to$ USDT $\to$ BTC cheaper than USDC $\to$ BTC directly?
+
+\textbf{Method.} Tardis order books (25 levels) for the three pairs on 1 November 2026 (a Sunday), files checked by MD5. One decision per second (86\,399), as-of join on arrival time, walking the visible levels with a market order, fees charged in the currency received, Binance step sizes and minimums. No assumption that 1\,USDC = 1\,USDT (the rate moved between 1.00094 and 1.00126). Rules written before any calculation; example checked by hand.
+
+\begin{center}
+\small
+\rowcolors{2}{white}{paper}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\begin{tabularx}{\linewidth}{lYYYYYY}
+\toprule
+\textbf{Size} & \textbf{No fees} & \textbf{1\bp{} / leg} & \textbf{10\bp{} / leg} & \textbf{Best second at 10\bp} & \textbf{Free USDC/USDT, BTC at 10\bp} & \textbf{Comparable seconds} \\
+\midrule
+0.01\,BTC & $-0.18$\bp{} (38\,\%) & $-1.19$\bp{} (5\,\%) & $-10.21$\bp{} (0\,\%) & $-6.6$\bp & $-0.18$\bp{} (38\,\%) & 100\,\% \\
+0.1\,BTC  & $-0.17$\bp{} (39\,\%) & $-1.17$\bp{} (5\,\%) & $-10.18$\bp{} (0\,\%) & $-5.5$\bp & $-0.17$\bp{} (39\,\%) & 100\,\% \\
+1\,BTC    & $+0.19$\bp{} (61\,\%) & $-0.81$\bp{} (13\,\%) & $-9.82$\bp{} (0\,\%) & $-4.5$\bp & $+0.19$\bp{} (61\,\%) & 83\,\% \\
+5\,BTC    & $+0.74$\bp{} (91\,\%) & $-0.26$\bp{} (33\,\%) & $-9.26$\bp{} (0\,\%) & $-5.9$\bp & $+0.74$\bp{} (91\,\%) & 23\,\% \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\note{Median of \texttt{economie\_bps} (positive = indirect route cheaper) and, in brackets, the share of seconds where the indirect route is cheaper, among the seconds where both routes can be evaluated. Every fee level is a scenario: the 1 November fee schedule was not verified (10\bp{} = VIP\,0 schedule published today).}
+
+\begin{keybox}[bad]
+\begin{itemize}
+  \item \textbf{No fees} (optimistic bound): the median favours the indirect route by $+0.19$\bp{} at 1\,BTC and $+0.74$\bp{} at 5\,BTC. The ``below 1\bp'' advantage refers to these medians, not to every observation: the 95th percentile is $+1.4$\bp{} at 1\,BTC and $+1.9$\bp{} at 5\,BTC, and the best second reaches $+5.5$\bp{} at 1\,BTC.
+  \item \textbf{1\bp{} per leg:} the median turns negative ($-0.81$\bp{} at 1\,BTC, $-0.26$\bp{} at 5\,BTC), but the indirect route is still cheaper in 13\,\% of seconds at 1\,BTC and 33\,\% at 5\,BTC.
+  \item \textbf{2.5 and 5\bp{} per leg:} only isolated seconds remain favourable (0.8\,\% of seconds at 5\,BTC for 2.5\bp, at most 0.03\,\% at the other sizes; 1 second at 1\,BTC for 5\bp).
+  \item \textbf{10\bp{} per leg:} no gain for the indirect route over the day studied, among the evaluable comparisons; even the best second stays negative (at best $-4.5$\bp).
+  \item \textbf{Threshold of about 0.7\bp:} the fee level per leg at which the \textbf{median} at 5\,BTC changes sign (about 0.2\bp{} at 1\,BTC). Beyond it, savings remain possible on part of the seconds, as the previous lines show.
+  \item \textbf{Coverage:} at 5\,BTC, only 23\,\% of instants allow both routes to be evaluated with the 25 levels available; nothing is extrapolated.
+\end{itemize}
+\end{keybox}
+
+\begin{keybox}[neutral]
+\textbf{Estimated saving vs executable saving.} All figures above are savings \textbf{estimated on the observed books}. An \textbf{executable} saving was not measured:
+\begin{itemize}
+  \item the book can change between the snapshot and the arrival of the order;
+  \item the two legs of the indirect route are not atomic: the price can move between them, by amounts of the same order as the median advantage;
+  \item historical fees are not verified: each fee level remains a scenario.
+\end{itemize}
+\end{keybox}
+
+\begin{center}\includegraphics[width=\linewidth]{results/figures/routing_2026-11-01_fees.png}\end{center}
+
+% ------------------------------------------------------------
+\section{What the project contains}
+
+\begin{itemize}
+  \item \textbf{Three results, each with its limits written down:} a lead-lag relation observed over eight days of trade prices; a funding effect not replicated under the protocol; a routing advantage estimated to be small and highly fee-dependent.
+  \item \textbf{A method:} data audit first, rules fixed before the results, frozen protocol then replication, independent checks (hand-worked example, Python recomputation of the extreme cases).
+  \item \textbf{Techniques implemented in kdb+/q}, on real volumes (19 to 36 million trades per month and per market, hundreds of thousands of book snapshots per day):
+  \begin{itemize}
+    \item date-partitioned HDB (\texttt{.Q.dpft});
+    \item alignment on a time grid and across books by as-of join (\texttt{aj});
+    \item cross-correlations by list shifting (\texttt{xprev}) and event studies;
+    \item vectorised walking of book levels for a given amount, with fees, step sizes and minimums;
+    \item day bootstrap for confidence intervals.
+  \end{itemize}
+\end{itemize}
+
+\subsection{Possible next steps (not started)}
+\begin{itemize}
+  \item \textbf{Lead-lag:} redo the measurement on best book prices with a test on shifted series, then add other venues (Coinbase, OKX, Bybit) and measure markouts.
+  \item \textbf{Funding:} test a high-funding period (2024--2025), or keep the period reserved from 12 November 2026 for a new hypothesis.
+  \item \textbf{Routing:} only if verified fees make the USDC/USDT conversion clearly cheaper than the BTC pairs; it would then need other days, the full book, and a measurement of the delay between the two legs.
+\end{itemize}
+
+\note{Details: \texttt{docs/funding\_replication\_report.md}, \texttt{docs/routing\_note.md}, \texttt{README.md}. Guided exercise (1\,BTC, direct or via USDT): \texttt{docs/exercise\_route\_1btc.md}.}
+
+\end{document}
