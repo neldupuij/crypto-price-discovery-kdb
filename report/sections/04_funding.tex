@@ -1,78 +1,27 @@
 \section{Funding Payments and Order Flows}\label{sec:funding}
 
-\subsection{Hypothesis}
+\subsection{Hypothesis and design}
 
-On Binance USD-M perpetuals, funding is exchanged every eight hours between long and short holders; when the rate is positive, longs pay shorts. A trader who only wants to avoid paying funding could close a long position just before the payment and reopen it just after. If such behaviour were widespread, we would expect, when funding is positive, net aggressive selling on the perpetual before the payment, net buying after it, and a corresponding move of the perpetual--spot basis. We call this the \emph{unwinding hypothesis}.
+On Binance USD-M perpetuals, funding is exchanged every eight hours; when the rate is positive, longs pay shorts. A trader avoiding funding could close a long just before the payment and reopen it just after. If this were widespread, positive funding should come with net aggressive selling before the payment, net buying after it, and a move of the perpetual--spot basis (the \emph{unwinding hypothesis}).
 
-\subsection{Variables and event windows}
+Trades are aggregated into one-minute variables: aggressive buy and sell notional, the order-flow imbalance $(B-S)/(B+S)$, and the basis $b_t = 10^4 ( P^{\text{perp}}_t / P^{\text{spot}}_t - 1 )$, set to missing when either price is more than 60\,s old. For a payment at time $T$, the main measure is the basis change after the payment, $\Delta b^{\text{post}} = b_{T+60\,\text{min}} - b_T$. Every effect is a difference between payment windows and \emph{placebo} windows built identically around every other full hour of the month, which controls for intraday patterns. Uncertainty comes from a bootstrap that resamples whole days (2,000 replications, fixed seed) \citep{EfronTibshirani1993, Cameron2008}.
 
-Trades are aggregated into one-second bars, then into one-minute variables: aggressive buy and sell notional, the order-flow imbalance $(B-S)/(B+S)$ (left empty when no trade occurs), returns, realised volatility, and the basis
-\begin{equation}
-  b_t = 10^4 \left( P^{\text{perp}}_t / P^{\text{spot}}_t - 1 \right),
-\end{equation}
-set to missing whenever either price is more than 60\,s old. For each payment at time $T$, the event window runs from $T-60$ to $T+59$ minutes. The main measure is the change of the basis after the payment,
-\begin{equation}
-  \Delta b^{\text{post}} = b_{T+60} - b_T .
-\end{equation}
+To sign measures with information available beforehand, we rebuild Binance's funding estimate from the one-minute premium index at $T-60$\,min. It has a correlation of 0.958 (BTC) and 0.955 (ETH) with the realised rate and the right sign 96\% of the time (formula and figure in Appendix~\ref{app:funding}).
 
-Every effect is measured as a difference between payment windows and \emph{placebo} windows built in exactly the same way around every other full hour of the month, which controls for generic intraday patterns. Uncertainty is obtained by a bootstrap that resamples whole days (2,000 replications, fixed seed), so that windows from the same day are kept together \citep{EfronTibshirani1993, Cameron2008}. Windows containing a minute where reconstructed and official notional differ by more than 10\% are excluded, for payments and placebos alike.
+\subsection{Exploratory result and pre-registration}
 
-\paragraph{Ex-ante funding estimate.} The realised rate is only known at payment. To sign measures with information available beforehand, we rebuild Binance's funding estimate from the one-minute premium index $I_\tau$: a time-weighted average $\bar I$ over $[T-8\text{h}, t)$, combined with the interest component of $0.01\%$,
-\begin{equation}
-  \hat F_t = \operatorname{clip}\!\Big( \bar I + \operatorname{clip}\big(0.01\% - \bar I,\, -0.05\%,\, 0.05\%\big),\; -0.3\%,\; 0.3\% \Big),
-\end{equation}
-evaluated at $t = T - 60$ minutes. Over three months, this estimate has a correlation of 0.958 (BTC) and 0.955 (ETH) with the realised rate, a mean absolute error below 0.1\bp, and the right sign 96\% of the time (Figure~\ref{fig:funding_estimate}).
+The exploratory sample (BTCUSDT, October 2026) has 87 payments and 622 placebo windows. Of 23 measures tested, one stood out: the basis rose by $+0.29$\bp{} after payments relative to placebos, 95\% interval $[0.05;\,0.52]$. The flow asymmetry, by contrast, went in the direction \emph{opposite} to the unwinding hypothesis. With 23 measures, about one false positive is expected at the 5\% level, so the effect was not treated as established.
 
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.6\textwidth]{funding_estimate.png}
-  \caption{Ex-ante funding estimate at $T-60$\,min against the realised funding rate, BTCUSDT, October 2026.}
-  \label{fig:funding_estimate}
-\end{figure}
-
-\subsection{Exploratory sample: BTCUSDT, October 2026}
-
-The exploratory sample contains 87 payments and 622 placebo windows. Of 23 measures tested, the basis change after the payment stood out: $+0.29$\bp{} relative to placebos, with a 95\% bootstrap interval of $[0.05;\,0.52]$. The order-flow asymmetry aligned on the sign of the funding estimate was $-0.046$, i.e.\ in the direction \emph{opposite} to the unwinding hypothesis. With 23 measures, about one false positive at the 5\% level is expected by chance alone, and the effect varied across payment hours and weeks (Figure~\ref{fig:funding_profiles}). We therefore did not treat it as established.
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\textwidth]{funding_profiles.png}
-  \caption{Average profiles of the basis and of order-flow imbalance around funding payments (payments vs placebo hours), BTCUSDT, October 2026.}
-  \label{fig:funding_profiles}
-\end{figure}
-
-\subsection{Pre-registered replication}
-
-Before computing any result on new data, we froze the full analysis in a written protocol whose fingerprint (SHA-256 of the document and of the code) is kept in the project. The protocol fixes the windows, the measures, the exclusion rules, the funding-category thresholds (estimated on BTC October and applied unchanged to every sample, ETH included), the bootstrap seed, and the replication criterion. An exploratory finding \emph{replicates} in a sample if the payment$-$placebo difference has the same sign and its 95\% interval excludes zero; it \emph{contradicts} if the interval excludes zero with the opposite sign; it is \emph{inconclusive} otherwise. A finding is called stable only if it replicates in at least four of the five samples without any contradiction. Data from 12 November 2026 onwards are reserved and were not examined.
-
-\begin{table}[htbp]
-  \centering
-  \small
-  \caption{Samples of the funding study. Trades are spot / perpetual counts.}
-  \label{tab:funding_samples}
-  \begin{tabular}{lcccc}
-    \hline
-    \textbf{Sample} & \textbf{Trades (M)} & \textbf{Payments} & \textbf{Placebos} & \textbf{Funding (bp / 8h)} \\
-     & spot / perp & (excluded) & & min / median / max \\
-    \hline
-    BTC Oct (exploratory) & 25.7 / 32.5 & 87 (5) & 622 & $-0.41$ / 0.45 / 1.00 \\
-    BTC Aug & 23.9 / 35.7 & 87 (5) & 625 & 0.06 / 0.68 / 1.00 \\
-    BTC Sep & 26.7 / 36.0 & 89 (0) & 616 & $-0.26$ / 0.48 / 1.00 \\
-    ETH Aug & 20.5 / 33.0 & 89 (3) & 630 & $-0.09$ / 0.52 / 1.00 \\
-    ETH Sep & 22.3 / 35.9 & 85 (4) & 614 & $-1.08$ / 0.52 / 1.00 \\
-    ETH Oct & 18.9 / 30.9 & 89 (3) & 639 & $-1.36$ / 0.37 / 1.00 \\
-    \hline
-  \end{tabular}
-\end{table}
+Before computing anything on new data, we froze the full analysis in a written protocol (SHA-256 fingerprint of the document and code kept in the project): windows, measures, exclusion rules, thresholds, bootstrap seed and the replication criterion. A finding \emph{replicates} in a sample if the payment$-$placebo difference has the same sign and its 95\% interval excludes zero, \emph{contradicts} if the interval excludes zero with the opposite sign, and is \emph{inconclusive} otherwise. It is called stable only if it replicates in at least four of five samples without contradiction. The five samples are BTCUSDT August and September and ETHUSDT August to October 2026 (details in Table~\ref{tab:funding_samples}, Appendix~\ref{app:funding}). Data from 12 November 2026 onwards are reserved and were not examined.
 
 \subsection{Results}
 
-Table~\ref{tab:replication} reports the primary measure in each sample. No sample replicates the exploratory effect, and none contradicts it: all five are inconclusive. Under the protocol, the finding is \textbf{not replicated}. Descriptively, all five differences are positive but much smaller than in October, $+0.10$\bp{} on average, a pattern consistent with a small or zero effect that the exploratory sample, selected because it stood out, overestimated. The 00:00 UTC payment, which drove the October effect (ranked first of 24 hours), ranks 3rd, 7th, 9th, 8th and 16th in the new samples.
+No sample replicates the exploratory effect and none contradicts it (Table~\ref{tab:replication}, Figure~\ref{fig:funding_replication}): under the protocol the finding is \textbf{not replicated}. All five differences are positive but much smaller, $+0.10$\bp{} on average, consistent with a small or zero effect that the exploratory sample, selected because it stood out, overestimated. The secondary measures (short-window basis change, flow asymmetry) lead to the same conclusion, and no sample shows flows compatible with unwinding (Table~\ref{tab:secondary}).
 
 \begin{table}[htbp]
   \centering
   \small
-  \caption{Primary measure: change of the basis from payment to $+60$\,min, payment minus placebo (bp), with 95\% day-bootstrap intervals.}
+  \caption{Primary measure: basis change from payment to $+60$\,min, payment minus placebo (bp), with 95\% day-bootstrap intervals.}
   \label{tab:replication}
   \begin{tabular}{lccc}
     \hline
@@ -88,34 +37,11 @@ Table~\ref{tab:replication} reports the primary measure in each sample. No sampl
   \end{tabular}
 \end{table}
 
-The secondary measures lead to the same conclusion (Table~\ref{tab:secondary}). The short-window basis change replicates in one sample only. The October flow asymmetry that contradicted the unwinding hypothesis does not come back, and no sample shows flows compatible with unwinding.
-
-\begin{table}[htbp]
-  \centering
-  \small
-  \caption{Secondary measures across the five validation samples.}
-  \label{tab:secondary}
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{>{\raggedright\arraybackslash}p{7.2cm}cccc}
-    \hline
-    \textbf{Measure (expected sign)} & \textbf{Repl.} & \textbf{Contr.} & \textbf{Inconcl.} & \textbf{Same sign} \\
-    \hline
-    S1: basis change, $-5 \to +5$\,min ($>0$) & 1 & 0 & 4 & 5/5 \\
-    S2: aligned perpetual flow asymmetry ($<0$) & 0 & 0 & 5 & 3/5 \\
-    H: unwinding hypothesis, same measure ($>0$) & 0 & 0 & 5 & 2/5 \\
-    \hline
-  \end{tabular}
-\end{table}
-
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{funding_replication.png}
-  \caption{Payment minus placebo differences with 95\% day-bootstrap intervals, for the primary measure (left) and the two secondary measures, in the exploratory sample (hollow marker) and the five validation samples.}
+  \caption{Payment minus placebo differences with 95\% day-bootstrap intervals, for the primary measure (left) and two secondary measures, in the exploratory sample (hollow marker) and the five validation samples.}
   \label{fig:funding_replication}
 \end{figure}
 
-\subsection{Economic size and interpretation}
-
-Even taken at face value, the effect is economically negligible: $+0.01$ to $+0.25$\bp, about 10\,USD per million USD of notional on average, between 0.01 and 0.24 standard deviations of a single event, and 20 to 50 times smaller than a single taker fee on the perpetual. It is also smaller than the funding payment itself, which never exceeded 1\bp{} per eight hours in the period. These are last-trade prices, without spread or depth, so the figures are not an achievable profit.
-
-What can be anticipated before a payment is the funding rate itself, which the ex-ante estimate predicts well; a price or flow move associated with it cannot, on this evidence. The main limitation is the funding regime: rates stayed between $-1.4$ and $+1$\bp{} per eight hours, so the study cannot rule out an effect when funding is high.
+Even at face value the effect is economically negligible: about 10\,USD per million of notional on average, 20 to 50 times smaller than one taker fee on the perpetual, and computed on last-trade prices without spread or depth. What can be anticipated before a payment is the funding rate itself, not a price or flow move. The main limitation is the regime: funding stayed between $-1.4$ and $+1$\bp{} per eight hours, so an effect under high funding cannot be ruled out.

@@ -2,7 +2,7 @@
 
 The cost functions of Section~\ref{sec:routing} were checked on toy books (Table~\ref{tab:toy}) for a target of $Q = 1.5$\,BTC net and a fee of 10\bp{} on every leg, charged in the asset received.
 
-\begin{table}[htbp]
+\begin{table}[H]
   \centering
   \small
   \caption{Toy order books (best level first).}
@@ -43,24 +43,115 @@ so the indirect route is more expensive. Without fees, $s = -9.96$\bp. A request
 
 \paragraph{Error caught.} In q, \texttt{xr-(left\%u)-ex*bb} is read as $x_r - (\text{left}/u - \text{ex}\times\text{bb})$, because q evaluates from right to left; the first implementation therefore added the excess-BTC credit instead of subtracting it. The corrected expression is \texttt{xr-(left\%u)+ex*bb}.
 
-\section{Reproducibility}\label{app:repro}
+\section{Data Quality Checks}\label{app:quality}
 
-All code, protocols and result tables are in the project repository. The main steps are listed below; each script is run from the project folder.
+\begin{itemize}
+  \item \textbf{Trades.} Timestamps are sorted within each day, with no missing prices and no trades outside their day. Spot one-minute notional reconstructed from trades matches the official candles exactly; for the perpetual, 722 (BTC) and 606 (ETH) minutes out of 132,480 differ by more than 1\%, while totals agree within 0.01\%. A 27-minute hole in the perpetual files on 27 October 2026 (00:03--00:29 UTC) affects both symbols and is a gap in the published dataset. Funding windows containing a minute where reconstructed and official notional differ by more than 10\% are excluded, for payments and placebos alike.
+  \item \textbf{Funding.} Funding is paid every eight hours at 00:00, 08:00 and 16:00 UTC throughout the three months, for both symbols.
+  \item \textbf{Order books.} The three books are sorted, never crossed and contain no empty values. The day has 405,124 BTCUSDC, 463,716 BTCUSDT and 298,805 USDCUSDT snapshots; the largest gap between consecutive snapshots is 9.2, 3.3 and 5.5\,s respectively.
+\end{itemize}
 
-\begin{table}[htbp]
+\section{Funding Study: Details}\label{app:funding}
+
+\paragraph{Ex-ante funding estimate.} With $\bar I$ the time-weighted average of the one-minute premium index over $[T-8\text{h}, t)$ and an interest component of $0.01\%$,
+\[
+  \hat F_t = \operatorname{clip}\!\Big( \bar I + \operatorname{clip}\big(0.01\% - \bar I,\, -0.05\%,\, 0.05\%\big),\; -0.3\%,\; 0.3\% \Big),
+\]
+evaluated at $t = T - 60$\,min. Its mean absolute error against the realised rate is below 0.1\bp{} (Figure~\ref{fig:funding_estimate}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.5\textwidth]{funding_estimate.png}
+  \caption{Ex-ante funding estimate at $T-60$\,min against the realised rate, BTCUSDT, October 2026.}
+  \label{fig:funding_estimate}
+\end{figure}
+
+\begin{table}[H]
   \centering
   \small
-  \caption{Main scripts.}
-  \label{tab:scripts}
-  \begin{tabular}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{12.6cm}}
+  \caption{Samples of the funding study. Trades are spot / perpetual counts.}
+  \label{tab:funding_samples}
+  \begin{tabular}{lcccc}
     \hline
-    \textbf{Study} & \textbf{Pipeline} \\
+    \textbf{Sample} & \textbf{Trades (M)} & \textbf{Payments} & \textbf{Placebos} & \textbf{Funding (bp / 8h)} \\
+     & spot / perp & (excluded) & & min / median / max \\
     \hline
-    Lead-lag & \texttt{src/download.sh}, \texttt{src/build\_hdb.q} \newline \texttt{analysis/leadlag.q}, \texttt{event\_study.q}, \texttt{multiday.q} \newline charts: \texttt{notebooks/plot\_*.py} \\
-    Funding & \texttt{src/funding\_pipeline.sh}, \texttt{src/funding.q}, \texttt{src/check\_klines.q} \newline \texttt{analysis/funding\_panel.q}, \texttt{funding\_events.q} \newline protocol: \texttt{docs/funding\_replication\_protocol\_v2\_2026-11-11.frozen.md} \\
-    Routing & \texttt{src/tardis\_download.sh}, \texttt{src/route\_load.q}, \texttt{src/route\_lib.q} \newline \texttt{analysis/route\_toy\_check.q}, \texttt{route\_costs.q} \newline protocol: \texttt{docs/routing\_protocol.md} \\
+    BTC Oct (exploratory) & 25.7 / 32.5 & 87 (5) & 622 & $-0.41$ / 0.45 / 1.00 \\
+    BTC Aug & 23.9 / 35.7 & 87 (5) & 625 & 0.06 / 0.68 / 1.00 \\
+    BTC Sep & 26.7 / 36.0 & 89 (0) & 616 & $-0.26$ / 0.48 / 1.00 \\
+    ETH Aug & 20.5 / 33.0 & 89 (3) & 630 & $-0.09$ / 0.52 / 1.00 \\
+    ETH Sep & 22.3 / 35.9 & 85 (4) & 614 & $-1.08$ / 0.52 / 1.00 \\
+    ETH Oct & 18.9 / 30.9 & 89 (3) & 639 & $-1.36$ / 0.37 / 1.00 \\
     \hline
   \end{tabular}
 \end{table}
 
-Raw data are not redistributed: Binance files can be downloaded again from \url{https://data.binance.vision}, and Tardis files for the first day of each month from \url{https://datasets.tardis.dev}, with the checksums kept in the project used to verify them.
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Secondary measures across the five validation samples.}
+  \label{tab:secondary}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{7.2cm}cccc}
+    \hline
+    \textbf{Measure (expected sign)} & \textbf{Repl.} & \textbf{Contr.} & \textbf{Inconcl.} & \textbf{Same sign} \\
+    \hline
+    S1: basis change, $-5 \to +5$\,min ($>0$) & 1 & 0 & 4 & 5/5 \\
+    S2: aligned perpetual flow asymmetry ($<0$) & 0 & 0 & 5 & 3/5 \\
+    H: unwinding hypothesis, same measure ($>0$) & 0 & 0 & 5 & 2/5 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+In the exploratory sample, the aligned flow asymmetry was $-0.046$, opposite to the unwinding hypothesis, and the effect varied across payment hours and weeks (Figure~\ref{fig:funding_profiles}). The 00:00 UTC payment, which drove the October effect (ranked first of 24 hours), ranks 3rd, 7th, 9th, 8th and 16th in the new samples.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{funding_profiles.png}
+  \caption{Average profiles of the basis and order-flow imbalance around funding payments (payments vs placebo hours), BTCUSDT, October 2026.}
+  \label{fig:funding_profiles}
+\end{figure}
+
+\section{Routing Study: Details}\label{app:routing}
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Age of the order book used at the decision instants (seconds), 1 November 2026.}
+  \label{tab:book_ages}
+  \begin{tabular}{lcccc}
+    \hline
+    \textbf{Book} & \textbf{Median} & \textbf{95th pct.} & \textbf{99th pct.} & \textbf{Max} \\
+    \hline
+    BTCUSDC & 0.17 & 0.97 & 1.87 & 8.56 \\
+    BTCUSDT & 0.08 & 0.58 & 0.98 & 3.18 \\
+    USDCUSDT & 0.16 & 0.86 & 1.36 & 4.66 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+At 5\,BTC, 24\% of seconds allow only the direct route, 14\% only the indirect route and 38\% neither (Figure~\ref{fig:routing_coverage}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.55\textwidth]{routing_2026-11-01_coverage.png}
+  \caption{Share of seconds in which both routes, only one, or neither can be evaluated with 25 visible levels, by order size (no fees).}
+  \label{fig:routing_coverage}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{routing_2026-11-01_timeline.png}
+  \caption{Five-minute medians of the saving at 1 and 5\,BTC over 1 November 2026, without fees (solid) and with 10\bp{} per leg (dashed).}
+  \label{fig:routing_timeline}
+\end{figure}
+
+\section{Reproducibility}\label{app:repro}
+
+All code, protocols and result tables are in the project repository. Raw data are not redistributed: they can be downloaded again from \url{https://data.binance.vision} and \url{https://datasets.tardis.dev} and verified with the checksums kept in the project.
+{\small\raggedright
+\begin{itemize}\setlength{\itemsep}{1pt}
+  \item \textbf{Lead-lag:} \texttt{src/download.sh}, \texttt{src/build\_hdb.q}, \texttt{analysis/leadlag.q}, \texttt{event\_study.q}, \texttt{multiday.q}; charts \texttt{notebooks/plot\_*.py}.
+  \item \textbf{Funding:} \texttt{src/funding\_pipeline.sh}, \texttt{funding.q}, \texttt{check\_klines.q}, \texttt{analysis/funding\_panel.q}, \texttt{funding\_events.q}; protocol \texttt{docs/funding\_replication\_protocol\_v2\_2026-11-11.frozen.md}.
+  \item \textbf{Routing:} \texttt{src/tardis\_download.sh}, \texttt{route\_load.q}, \texttt{route\_lib.q}, \texttt{analysis/route\_toy\_check.q}, \texttt{route\_costs.q}; protocol \texttt{docs/routing\_protocol.md}.
+\end{itemize}}

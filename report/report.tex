@@ -1,4 +1,4 @@
-\documentclass[12pt,a4paper]{article}
+\documentclass[11pt,a4paper]{article}
 
 % ---------------------------------------------------------------
 % ENCODING & LANGUAGE
@@ -16,6 +16,7 @@
 % GRAPHICS & TABLES
 % ---------------------------------------------------------------
 \usepackage{graphicx}
+\usepackage{float}
 \usepackage{longtable}
 \usepackage{array}
 \usepackage[font=small,labelfont=bf,skip=6pt]{caption}
@@ -33,7 +34,7 @@
 \geometry{left=2.5cm, right=2.5cm, top=2.5cm, bottom=2.5cm}
 
 \usepackage{setspace}
-\onehalfspacing
+\setstretch{1.08}
 
 % ---------------------------------------------------------------
 % HEADER / FOOTER
@@ -62,12 +63,6 @@
 \usepackage[colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue]{hyperref}
 
 % ---------------------------------------------------------------
-% TABLE OF CONTENTS SPACING
-% ---------------------------------------------------------------
-\usepackage[titles]{tocloft}
-\setlength{\cftbeforesecskip}{4pt}
-
-% ---------------------------------------------------------------
 % UTILITIES
 % ---------------------------------------------------------------
 \usepackage{etoolbox}
@@ -93,60 +88,30 @@
 % ================================================================
 
 % ---------------------------------------------------------------
-% TITLE PAGE
+% TITLE AND ABSTRACT
 % ---------------------------------------------------------------
-\hypersetup{pageanchor=false}
-\begin{titlepage}
-  \thispagestyle{empty}
-  \newgeometry{top=3.5cm, bottom=3cm, left=3cm, right=3cm}
-  \begin{center}
+\thispagestyle{plain}
+\begin{center}
+  {\LARGE\bfseries Price Discovery, Funding Payments\\[4pt]
+  and Stablecoin Routing on Binance\par}
+  \vspace{0.3cm}
+  {\large An Empirical Microstructure Study in kdb+/q\par}
+  \vspace{0.4cm}
+  {\normalsize Nel Choisnet Dupuij \quad\textperiodcentered\quad Independent research project \quad\textperiodcentered\quad \monthyeardate\par}
+\end{center}
+\vspace{0.2cm}
 
-    \vspace*{0.5cm}
-
-    {\LARGE\bfseries Price Discovery, Funding Payments\\[8pt]
-    and Stablecoin Routing on Binance\par}
-
-    \vspace{0.6cm}
-
-    {\Large An Empirical Microstructure Study in kdb+/q\par}
-
-    \vspace{1.8cm}
-
-    {\large Nel Choisnet Dupuij\par}
-
-    \vspace{0.3cm}
-
-    {\normalsize Independent research project\par}
-
-    \vfill
-
-    {\normalsize\monthyeardate}
-
-  \end{center}
-  \restoregeometry
-\end{titlepage}
-\hypersetup{pageanchor=true}
-
-% ---------------------------------------------------------------
-% ABSTRACT
-% ---------------------------------------------------------------
-\renewcommand{\abstractname}{\Large\bfseries Abstract}
+\renewcommand{\abstractname}{\large\bfseries Abstract}
 \begin{abstract}
-
-This report studies three questions on the microstructure of Bitcoin trading on Binance, using historical trade and order-book data processed entirely in kdb+/q. First, we ask which of the BTCUSDT spot market and the USD-M perpetual contract moves first. Using cross-correlations of returns on 100\,ms and 10\,ms grids and an event study around large price jumps over eight days (1--8 November 2026), we find that perpetual trade-price moves precede spot moves on every day, with a lead-lag ratio between 2.5 and 5.1 at 100\,ms. Most of the co-movement is nevertheless contemporaneous, and the spot catches up within a few tens of milliseconds.
-
-Second, we ask whether funding payments on the perpetual are accompanied by order flows compatible with position unwinding, or by a predictable move of the perpetual--spot basis. An exploratory analysis of BTCUSDT in October 2026 suggested a small rise of the basis after payments ($+0.29$\bp). We froze the analysis in a pre-registered replication protocol and applied it unchanged to five new samples (BTCUSDT August--September, ETHUSDT August--October 2026). The effect does not replicate in any of them, no sample contradicts it, and its economic size (about $0.10$\bp, or 10\,USD per million of notional) is far below trading costs.
-
-Third, we run an economic feasibility test of a stablecoin routing question: is buying BTC with USDC through USDT, converting USDC into USDT first, cheaper than buying it directly on the BTC/USDC book? Walking the 25 visible levels of the three order books every second of one day, with fees charged in the asset received and exchange rounding rules, we find a median gross advantage for the indirect route below 1\bp{} at 1 and 5\,BTC. Because the indirect route pays one extra fee, the median advantage disappears as soon as each leg costs more than about 0.7\bp, and no second of the day favours it at the current standard fee of 10\bp{} per leg.
-
-Taken together, the project delivers one robust descriptive result and two carefully documented negative results, and illustrates a workflow in which data are audited first, analysis rules are fixed before results are seen, and calculations are checked independently.
-
+\small
+This report studies three questions on Bitcoin trading on Binance, with historical trade and order-book data processed in kdb+/q.
+\textbf{(1) Lead-lag.} Over eight days (1--8 November 2026), BTCUSDT perpetual trade prices move before spot trade prices on every day: the lead-lag ratio lies between 2.5 and 5.1 at 100\,ms. Most co-movement is nevertheless contemporaneous, and the spot catches up within a few tens of milliseconds.
+\textbf{(2) Funding.} An exploratory analysis (BTCUSDT, October 2026) suggested a small rise of the perpetual--spot basis after funding payments ($+0.29$\bp). Frozen in a pre-registered protocol and applied unchanged to five new samples, the effect replicates in none of them, and its economic size (about $0.10$\bp) is far below trading costs.
+\textbf{(3) Routing.} Buying BTC with USDC through USDT is cheaper than the direct BTC/USDC book by less than 1\bp{} at the median for 1 and 5\,BTC, before fees. The extra conversion fee removes the advantage as soon as each leg costs more than about 0.7\bp; at the standard 10\bp{} no second of the day favours it.
+The project delivers one robust descriptive result and two documented negative results, with data audited first, rules fixed before results, and calculations checked independently.
 \end{abstract}
 
-\begin{flushleft}\keywords{Market Microstructure; Price Discovery; Lead-Lag; Perpetual Futures; Funding Rate; Pre-registration; Order-Book Execution Cost; Stablecoins; kdb+/q}\end{flushleft}
-\clearpage
-\tableofcontents
-\newpage
+\begin{flushleft}\small\keywords{Market Microstructure; Price Discovery; Lead-Lag; Perpetual Futures; Funding Rate; Pre-registration; Order-Book Execution Cost; Stablecoins; kdb+/q}\end{flushleft}
 
 % ---------------------------------------------------------------
 % SECTIONS
@@ -157,7 +122,6 @@ Taken together, the project delivers one robust descriptive result and two caref
 \input{sections/04_funding}
 \input{sections/05_routing}
 \input{sections/06_conclusion}
-\clearpage
 % ---------------------------------------------------------------
 % BIBLIOGRAPHY
 % ---------------------------------------------------------------

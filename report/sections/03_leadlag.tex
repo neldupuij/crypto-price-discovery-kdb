@@ -25,7 +25,7 @@ Figure~\ref{fig:leadlag} shows the cross-correlation profile on 8 November. The 
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{leadlag.png}
+  \includegraphics[width=0.85\textwidth]{leadlag.png}
   \caption{Cross-correlation of BTCUSDT perpetual and spot returns as a function of the lag, on 100\,ms and 10\,ms grids, 8 November 2026. Positive lags correspond to the perpetual leading the spot.}
   \label{fig:leadlag}
 \end{figure}
@@ -63,11 +63,6 @@ The event study (Figure~\ref{fig:multiday}) tells the same story in a more intui
   \label{fig:multiday}
 \end{figure}
 
-\subsection{Limits}
+\paragraph{Limits.}
 
-The result is a robust \emph{descriptive} relation on trade prices; it is not evidence of an exploitable opportunity. Three caveats matter.
-\begin{itemize}
-  \item \textbf{Non-synchronous trading.} Between two trades, the grid price is the last trade price. The market that trades less often mechanically appears to lag, which can inflate the ratio \citep{Epps1979, LoMacKinlay1990, HayashiYoshida2005}. A test on shifted or permuted series and a measurement on best bid and ask quotes would address this; neither was carried out.
-  \item \textbf{Clock alignment.} Spot and perpetual run on separate matching engines. The alignment of their timestamps at the millisecond level was not verified.
-  \item \textbf{No costs or latency.} No fees, latency or executable prices are taken into account. The sample covers eight consecutive days, one instrument and one venue.
-\end{itemize}
+The result is a robust \emph{descriptive} relation on trade prices, not evidence of an exploitable opportunity. Between two trades the grid price is stale, so the market that trades less often mechanically appears to lag, which can inflate the ratio \citep{Epps1979, LoMacKinlay1990, HayashiYoshida2005}; a test on shifted series and a measurement on best quotes would address this and were not carried out. The millisecond alignment of the two matching engines' clocks was not verified, no fees or latency are considered, and the sample covers eight days, one instrument and one venue.
