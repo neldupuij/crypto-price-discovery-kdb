@@ -1,0 +1,15 @@
+\section{Introduction}\label{sec:intro}
+
+Crypto-asset trading is fragmented across venues, instruments and quote currencies. The same economic exposure to Bitcoin can be obtained on a spot market, through a perpetual futures contract, or through spot pairs quoted in different stablecoins. For a liquidity provider such as a crypto market maker, this fragmentation raises practical questions: where does the price form first, do contract-specific mechanisms such as funding payments create predictable flows, and is the cheapest route to a position always the obvious one?
+
+This report addresses three such questions on Binance, the largest crypto exchange by volume, using public historical data and the kdb+/q time-series database for all the main computations.
+
+\paragraph{Price discovery between spot and perpetual.} A large literature studies how price discovery is shared among markets trading the same asset \citep{Hasbrouck1995}. In crypto markets, derivatives have been found to lead spot prices \citep{Alexander2020}, and arbitrage across venues is imperfect \citep{MakarovSchoar2020}. We measure, at the millisecond scale, whether BTCUSDT perpetual trade prices move before spot trade prices on Binance, over eight consecutive days (Section~\ref{sec:leadlag}).
+
+\paragraph{Funding payments.} Perpetual futures have no expiry; their price is tied to the spot by periodic funding payments between long and short holders \citep{He2022}. If traders close positions just before paying funding and reopen them after, one would expect asymmetric flows and a move of the perpetual--spot basis around each payment. We test this hypothesis on BTCUSDT and ETHUSDT. Because the exploratory analysis involved many measures, we pre-registered the analysis before applying it to new samples \citep{Nosek2018} (Section~\ref{sec:funding}).
+
+\paragraph{Stablecoin routing.} Bitcoin can be bought with USDC directly, or by first converting USDC into USDT and then buying on the much deeper BTC/USDT book. We run an economic feasibility test of this routing question on one day of order-book snapshots, with explicit fees, rounding rules and depth limits (Section~\ref{sec:routing}).
+
+\paragraph{Summary of findings.} The perpetual leads the spot on every day studied, but most of the adjustment happens within the same 100\,ms interval. The exploratory funding effect is not replicated under the frozen protocol. The routing advantage is a fraction of a basis point and does not survive realistic fees. Section~\ref{sec:concl} discusses the limits of each result and possible extensions.
+
+\paragraph{Methodological stance.} Across the three studies we follow the same discipline: audit the data before any economic calculation; write the analysis rules (windows, thresholds, exclusion rules, fee scenarios) before seeing results; never use information that was not available at the decision instant; and check the main calculations independently, by hand or in a second language. Negative results are reported with the same care as positive ones, in line with concerns about data mining in empirical finance \citep{Harvey2016}.

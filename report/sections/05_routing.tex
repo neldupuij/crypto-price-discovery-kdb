@@ -1,0 +1,128 @@
+\section{Stablecoin Routing: USDC to BTC}\label{sec:routing}
+
+\subsection{Question and design}
+
+A holder of USDC who wants a fixed quantity $Q$ of BTC on Binance spot can either buy it directly on the BTC/USDC book (\emph{direct route}), or sell USDC for USDT on the USDC/USDT book and then buy BTC on the deeper BTC/USDT book (\emph{indirect route}). We ask whether the indirect route is cheaper, for the same net quantity of BTC, on one historical day. This is a feasibility test, not a routing engine: no order splitting, optimisation or live trading is considered.
+
+All analysis rules were written and fingerprinted before any cost was computed. The day, 1 November 2026, was chosen for data availability alone: it is the most recent day on which free Tardis snapshots exist for the three pairs. Decisions are taken every second (86,399 instants). At each instant, each book is the last snapshot \emph{received} (Tardis arrival time), obtained by as-of join. A comparison is excluded if any book it needs is more than 10 seconds old; no comparison had to be excluded, and no interruption longer than 10 seconds was found. Table~\ref{tab:book_ages} reports the age of the books used.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Age of the order book used at the decision instants (seconds), 1 November 2026.}
+  \label{tab:book_ages}
+  \begin{tabular}{lcccc}
+    \hline
+    \textbf{Book} & \textbf{Median} & \textbf{95th pct.} & \textbf{99th pct.} & \textbf{Max} \\
+    \hline
+    BTCUSDC & 0.17 & 0.97 & 1.87 & 8.56 \\
+    BTCUSDT & 0.08 & 0.58 & 0.98 & 3.18 \\
+    USDCUSDT & 0.16 & 0.86 & 1.36 & 4.66 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Cost model}
+
+Orders are market orders that walk the visible levels. Fees are charged in the asset received, as on Binance spot, and quantities are rounded to the exchange steps (0.00001\,BTC; 1\,USDC). Let $\lceil x \rceil_s$ denote $x$ rounded up to a multiple of $s$, and let $\text{Walk}(\mathcal{B}, q)$ be the quote-currency cost of consuming quantity $q$ on the ask side of book $\mathcal{B}$.
+
+\paragraph{Direct route.} With fee $f_d$ charged in BTC, the gross quantity to buy is $G = \lceil Q/(1-f_d) \rceil_{0.00001}$, and
+\begin{equation}
+  C_D = \text{Walk}\big(\text{BTCUSDC}, G\big) - \big(G(1-f_d) - Q\big)\, b^{\text{BTCUSDC}}_1 ,
+\end{equation}
+where the last term credits the small BTC excess created by rounding at the BTC/USDC best bid $b^{\text{BTCUSDC}}_1$.
+
+\paragraph{Indirect route.} With fee $f_b$ on BTC/USDT, the gross quantity $G' = \lceil Q/(1-f_b) \rceil_{0.00001}$ costs $C^{T} = \text{Walk}(\text{BTCUSDT}, G')$ USDT. With fee $f_s$ charged in USDT on the USDC sale, we need gross proceeds of at least $C^{T}/(1-f_s)$; walking the USDC/USDT bids gives the USDC amount, rounded up to $U$ whole USDC. The USDT left over, $L = (1-f_s)\,\Pi(U) - C^{T}$, where $\Pi(U)$ are the gross proceeds of selling $U$ USDC, is credited at the USDC/USDT best ask $a^{\text{USDCUSDT}}_1$:
+\begin{equation}
+  C_I = U - \frac{L}{a^{\text{USDCUSDT}}_1} - \big(G'(1-f_b) - Q\big)\, b^{\text{BTCUSDC}}_1 .
+\end{equation}
+At no point is 1\,USDC assumed to equal 1\,USDT: over the day, USDC traded between 1.00094 and 1.00126\,USDT, and the conversion always goes through the USDC/USDT book.
+
+\paragraph{Saving and evaluability.} When both routes can be filled with the visible depth, we report
+\begin{equation}
+  s = 10^4 \, \frac{C_D - C_I}{C_D} \quad \text{(bp)},
+\end{equation}
+which is positive when the indirect route is cheaper. If the 25 visible levels cannot fill a route, it is marked \emph{not evaluable} and missing depth is never extrapolated; instants where only one route is evaluable are counted separately. Target sizes are $Q \in \{0.01, 0.1, 1, 5\}$\,BTC.
+
+\paragraph{Fee scenarios.} Binance publishes only its current fee schedule, so historical rates cannot be verified. Every fee is therefore a scenario (Table~\ref{tab:fee_scen}).
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Fee scenarios (rate per leg, charged in the asset received).}
+  \label{tab:fee_scen}
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{lccc>{\raggedright\arraybackslash}p{5.0cm}}
+    \hline
+    \textbf{Scenario} & \textbf{BTCUSDC} & \textbf{BTCUSDT} & \textbf{USDCUSDT} & \textbf{Meaning} \\
+    \hline
+    F0 & 0 & 0 & 0 & optimistic bound \\
+    U1 \dots\ U10 & $f$ & $f$ & $f$ & same rate on every leg, $f$ = 1, 2.5, 5, 7.5 or 10\bp{} (10\bp{} = current VIP\,0 rate) \\
+    A-stable & 10\bp & 10\bp & 0 & free stablecoin conversion (hypothetical) \\
+    A-direct & 0 & 10\bp & 10\bp & free direct pair (hypothetical) \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Verification}
+
+The q implementation was validated in three ways. First, a toy example with three small books was worked out by hand (Appendix~\ref{app:toy}); this test caught an operator-precedence error in the indirect cost, since q evaluates expressions from right to left, and after correction q and the hand calculation agree to nine decimals. Second, the vectorised version used on the full day gives exactly the same costs as the scalar version on 200 randomly drawn real instants. Third, the largest apparent saving of the day was recomputed independently in Python from the raw files, with identical results.
+
+\subsection{Results}
+
+Table~\ref{tab:routing} summarises the results. Without fees, the median favours the direct route for small orders and the indirect route at 1 and 5\,BTC, by $+0.19$\bp{} and $+0.74$\bp{} respectively. The gross advantage comes from depth: for large orders, the BTC/USDT book is deeper than BTC/USDC. These medians hide a dispersion: the 95th percentile of $s$ is $+1.4$\bp{} at 1\,BTC and $+1.9$\bp{} at 5\,BTC.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Median saving of the indirect route $s$ (bp) and, in brackets, share of seconds where the indirect route is cheaper, among seconds where both routes are evaluable. Last column: share of the 86,399 seconds where both routes are evaluable with 25 levels.}
+  \label{tab:routing}
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{lccccc}
+    \hline
+    \textbf{Size} & \textbf{F0 (no fees)} & \textbf{U1} & \textbf{U10} & \textbf{A-stable} & \textbf{Evaluable} \\
+    \hline
+    0.01\,BTC & $-0.18$ (38\%) & $-1.19$ (5\%) & $-10.21$ (0\%) & $-0.18$ (38\%) & 100\% \\
+    0.1\,BTC & $-0.17$ (39\%) & $-1.17$ (5\%) & $-10.18$ (0\%) & $-0.17$ (39\%) & 99.9\% \\
+    1\,BTC & $+0.19$ (61\%) & $-0.81$ (13\%) & $-9.82$ (0\%) & $+0.19$ (61\%) & 83\% \\
+    5\,BTC & $+0.74$ (91\%) & $-0.26$ (33\%) & $-9.26$ (0\%) & $+0.74$ (91\%) & 23\% \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Fees decide the outcome (Figure~\ref{fig:routing_fees}). Both routes buy BTC once, but the indirect route also pays for the stablecoin conversion, so with an equal fee $f$ on every leg it pays roughly one extra $f$. The median saving changes sign at about 0.7\bp{} per leg at 5\,BTC and 0.2\bp{} at 1\,BTC. At 1\bp{} per leg the indirect route still wins in 13\% of seconds at 1\,BTC and 33\% at 5\,BTC; at 2.5 and 5\bp{} only isolated seconds remain favourable (0.8\% of seconds at 5\,BTC for 2.5\bp, and a single second at 1\,BTC for 5\bp). At the current standard rate of 10\bp{} per leg, no second of the day favours the indirect route, and even the best second costs at least 4.5\bp{} more. The advantage survives only in the hypothetical A-stable scenario, where the conversion is free; the saving is then small, about 1.5\,USDC per BTC at the median.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{routing_2026-11-01_fees.png}
+  \caption{Left: median saving of the indirect route as a function of the fee per leg (same fee on all legs), with the 5th--95th percentile band across seconds. Right: share of seconds where the indirect route is cheaper.}
+  \label{fig:routing_fees}
+\end{figure}
+
+\paragraph{Coverage.} With 25 visible levels, the comparison is possible in nearly every second up to 0.1\,BTC, in 83\% of seconds at 1\,BTC and only 23\% at 5\,BTC (Figure~\ref{fig:routing_coverage}). At 5\,BTC, 24\% of seconds allow only the direct route, 14\% only the indirect route and 38\% neither. Results for large sizes are therefore conditional on the book being deep enough.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{routing_2026-11-01_coverage.png}
+  \caption{Share of seconds in which both routes, only one, or neither can be evaluated with 25 visible levels, by order size (no-fee scenario).}
+  \label{fig:routing_coverage}
+\end{figure}
+
+\paragraph{Largest saving.} The best second of the day (14:14:32 UTC, 1\,BTC, no fees) shows a saving of $+5.5$\bp, or 43\,USDC. Inspection of the raw books shows that it is genuine on the observed data: at that instant the first BTC/USDC levels held tiny quantities (0.0001--0.0005\,BTC), while BTC/USDT offered 1.06\,BTC at its best price. Such episodes are short-lived and would require reacting within the second.
+
+\paragraph{Through the day.} Figure~\ref{fig:routing_timeline} shows that the no-fee saving fluctuates around a small positive level at 1 and 5\,BTC throughout the day, while the 10\bp{} scenario stays uniformly near $-10$\bp.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{routing_2026-11-01_timeline.png}
+  \caption{Five-minute medians of the saving at 1 and 5\,BTC over 1 November 2026, without fees (solid) and with 10\bp{} per leg (dashed).}
+  \label{fig:routing_timeline}
+\end{figure}
+
+\subsection{Limits}
+
+\begin{itemize}
+  \item \textbf{Estimated, not executable.} Costs are computed on observed books. A real order arrives later than the snapshot, and the two legs of the indirect route are not atomic: the price can move between them by amounts comparable to the median advantage.
+  \item \textbf{Fees.} Historical fee rates and any promotions on USDC pairs are unknown; every fee level is a scenario. Trading rules (steps, minimum notional) are those published in November 2026 and are assumed unchanged.
+  \item \textbf{Depth and sample.} Only 25 levels are visible, which limits coverage at 5\,BTC, and the test covers a single day, a Sunday.
+\end{itemize}

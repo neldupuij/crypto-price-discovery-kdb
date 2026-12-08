@@ -1,0 +1,38 @@
+\section{Data and Infrastructure}\label{sec:data}
+
+\subsection{Data sources}
+
+All data are public and historical. Table~\ref{tab:data} lists the sources used by each study.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Data sources by study.}
+  \label{tab:data}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{7.6cm}>{\raggedright\arraybackslash}p{4.6cm}}
+    \hline
+    \textbf{Study} & \textbf{Data} & \textbf{Period} \\
+    \hline
+    Lead-lag & Binance aggregated trades (\texttt{aggTrades}), BTCUSDT spot and USD-M perpetual (data.binance.vision) & 1--8 November 2026 \\
+    Funding & Same trades for BTCUSDT and ETHUSDT; monthly \texttt{fundingRate}, 1-minute \texttt{premiumIndexKlines} and 1-minute \texttt{klines} & BTC: August--October 2026; ETH: August--October 2026 \\
+    Routing & Tardis.dev \texttt{book\_snapshot\_25} for BTCUSDC, BTCUSDT and USDCUSDT (25 best levels per side, written at every change) & 1 November 2026 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Binance aggregated trades give, for each trade, its price, quantity, exchange timestamp and the side of the aggressor (\texttt{is\_buyer\_maker} true means the seller initiated the trade). Spot timestamps are in microseconds and perpetual timestamps in milliseconds. Every downloaded file is verified against its published checksum (SHA-256 for Binance, MD5 for Tardis), and the checksums and file metadata are kept alongside the data.
+
+\subsection{kdb+/q infrastructure}
+
+Trades are loaded into a historical database (HDB) partitioned by date, written with \texttt{.Q.dpft} and sorted by symbol and time. For the funding study, trades are first aggregated into one-second bars, then into one-minute variables, so that three months of data per symbol fit within an 8\,GB laptop. Order-book snapshots for the routing study are parsed from the Tardis CSV files into splayed tables holding, for each snapshot, the arrival time and the price and quantity vectors of each side.
+
+The central operation in all three studies is the as-of join (\texttt{aj}): at a decision instant $t$, each market is represented by its last observation \emph{at or before} $t$. This guarantees that no future information enters a calculation, and it lets us keep the age of every price or book used. The main analyses (cross-correlations, event studies, funding windows, bootstrap, order-book walking) are written in q; Python is used only for downloads, charts and independent checks.
+
+\subsection{Data quality checks}
+
+Before any economic calculation, each dataset was audited.
+\begin{itemize}
+  \item \textbf{Trades.} Timestamps are sorted within each day, there are no missing prices and no trades outside their day. Spot one-minute notional reconstructed from trades matches the official one-minute candles exactly; for the perpetual, 722 (BTC) and 606 (ETH) minutes out of 132,480 differ by more than 1\%, while totals agree within 0.01\%. A 27-minute hole in the perpetual files on 27 October 2026 (00:03--00:29 UTC) affects both symbols and is a gap in the published dataset.
+  \item \textbf{Funding.} Funding is paid every eight hours at 00:00, 08:00 and 16:00 UTC throughout the three months and for both symbols.
+  \item \textbf{Order books.} The three books are sorted (asks ascending, bids descending), never crossed and contain no empty values. The day contains 405,124 BTCUSDC, 463,716 BTCUSDT and 298,805 USDCUSDT snapshots; the largest gap between consecutive snapshots is 9.2, 3.3 and 5.5 seconds respectively.
+\end{itemize}

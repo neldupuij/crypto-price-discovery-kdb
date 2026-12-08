@@ -1,0 +1,66 @@
+\section{Hand-Worked Routing Example}\label{app:toy}
+
+The cost functions of Section~\ref{sec:routing} were checked on toy books (Table~\ref{tab:toy}) for a target of $Q = 1.5$\,BTC net and a fee of 10\bp{} on every leg, charged in the asset received.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Toy order books (best level first).}
+  \label{tab:toy}
+  \begin{tabular}{ccc}
+    \hline
+    \textbf{BTCUSDC asks} & \textbf{BTCUSDT asks} & \textbf{USDCUSDT bids} \\
+    (USDC, BTC) & (USDT, BTC) & (USDT per USDC, USDC) \\
+    \hline
+    $100 \times 1$ & $100.2 \times 1$ & $1.001 \times 50$ \\
+    $101 \times 2$ & $101.1 \times 3$ & $1.0005 \times 500$ \\
+    $102 \times 5$ & & \\
+    best bid 99 & & best ask 1.0012 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\paragraph{Direct route.} The gross quantity is
+\[ G = \lceil 1.5/0.999 \rceil_{0.00001} = 1.50151 \text{ BTC}. \]
+ Walking the asks: $1 \times 100 + 0.50151 \times 101 = 150.65251$\,USDC. The net BTC received is $1.50151 \times 0.999 = 1.50000849$, an excess of $0.00000849$\,BTC credited at the best bid: $0.00084051$\,USDC. Hence $C_D = 150.651669$\,USDC.
+
+\paragraph{Indirect route.} The same gross quantity $G' = 1.50151$\,BTC is bought on BTC/USDT, then the USDT is obtained by selling USDC:
+\begin{align*}
+  C^{T} &= 100.2 + 0.50151 \times 101.1 = 150.902661 \text{ USDT},\\
+  \text{gross USDT needed} &= 150.902661 / 0.999 = 151.053715,\\
+  \text{USDC at the first bid level} &= 50 \quad (50 \times 1.001 = 50.05 \text{ USDT}),\\
+  \text{USDC at the second level} &= (151.053715 - 50.05)/1.0005 = 100.953238,\\
+  U &= \lceil 150.953238 \rceil_{1} = 151 \text{ USDC},\\
+  \text{net proceeds} &= (50.05 + 101 \times 1.0005) \times 0.999 = 150.949400 \text{ USDT},\\
+  L &= 150.949400 - 150.902661 = 0.0467385 \text{ USDT},\\
+  L / a_1^{\text{USDCUSDT}} &= 0.0467385/1.0012 = 0.046682 \text{ USDC},\\
+  C_I &= 151 - 0.046682 - 0.000841 = 150.952477 \text{ USDC}.
+\end{align*}
+
+\paragraph{Result.}
+\[ s = 10^4 \times \frac{150.651669 - 150.952477}{150.651669} = -19.97 \text{ bp}, \]
+so the indirect route is more expensive. Without fees, $s = -9.96$\bp. A request for 9\,BTC on the direct route exceeds the 8\,BTC visible and is correctly marked not evaluable.
+
+\paragraph{Error caught.} In q, \texttt{xr-(left\%u)-ex*bb} is read as $x_r - (\text{left}/u - \text{ex}\times\text{bb})$, because q evaluates from right to left; the first implementation therefore added the excess-BTC credit instead of subtracting it. The corrected expression is \texttt{xr-(left\%u)+ex*bb}.
+
+\section{Reproducibility}\label{app:repro}
+
+All code, protocols and result tables are in the project repository. The main steps are listed below; each script is run from the project folder.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Main scripts.}
+  \label{tab:scripts}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{12.6cm}}
+    \hline
+    \textbf{Study} & \textbf{Pipeline} \\
+    \hline
+    Lead-lag & \texttt{src/download.sh}, \texttt{src/build\_hdb.q} \newline \texttt{analysis/leadlag.q}, \texttt{event\_study.q}, \texttt{multiday.q} \newline charts: \texttt{notebooks/plot\_*.py} \\
+    Funding & \texttt{src/funding\_pipeline.sh}, \texttt{src/funding.q}, \texttt{src/check\_klines.q} \newline \texttt{analysis/funding\_panel.q}, \texttt{funding\_events.q} \newline protocol: \texttt{docs/funding\_replication\_protocol\_v2\_2026-11-11.frozen.md} \\
+    Routing & \texttt{src/tardis\_download.sh}, \texttt{src/route\_load.q}, \texttt{src/route\_lib.q} \newline \texttt{analysis/route\_toy\_check.q}, \texttt{route\_costs.q} \newline protocol: \texttt{docs/routing\_protocol.md} \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Raw data are not redistributed: Binance files can be downloaded again from \url{https://data.binance.vision}, and Tardis files for the first day of each month from \url{https://datasets.tardis.dev}, with the checksums kept in the project used to verify them.

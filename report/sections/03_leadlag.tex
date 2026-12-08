@@ -1,0 +1,73 @@
+\section{Lead-Lag Between Spot and Perpetual}\label{sec:leadlag}
+
+\subsection{Methodology}
+
+\paragraph{Prices and returns.} For each market $m \in \{\text{spot}, \text{perp}\}$ we build a regular time grid with step $\Delta$ ($\Delta = 100$\,ms or $10$\,ms). The price $P^m_t$ at grid point $t$ is the last trade price at or before $t$, obtained by as-of join. Returns are expressed in basis points,
+\begin{equation}
+  r^m_t = 10^4 \, \ln\!\left( P^m_t / P^m_{t-\Delta} \right).
+\end{equation}
+
+\paragraph{Cross-correlation and lead-lag ratio.} For a lag $k$ (in grid steps) we compute
+\begin{equation}
+  \rho(k) = \operatorname{corr}\!\left( r^{\text{perp}}_t,\; r^{\text{spot}}_{t+k} \right),
+\end{equation}
+so that $k>0$ measures how well the perpetual anticipates the spot, and $k<0$ the reverse. In q, the shifted series is obtained with \texttt{xprev}. Following the usual approach in the high-frequency lead-lag literature, we summarise the asymmetry with the lead-lag ratio,
+\begin{equation}
+  \text{LLR} = \frac{\sum_{k=1}^{K} \rho(k)^2}{\sum_{k=1}^{K} \rho(-k)^2},
+\end{equation}
+which is above 1 when the perpetual leads. We use $K = 20$ lags ($\pm 2$\,s) on the 100\,ms grid and $K = 50$ lags ($\pm 500$\,ms) on the 10\,ms grid.
+
+\paragraph{Event study.} On the 10\,ms grid, we define a jump as a return larger than 3\bp{} in absolute value, keeping jumps at least one second apart. Around each jump we record the cumulative path of both markets from $-200$\,ms to $+1{,}000$\,ms, normalised to zero just before the jump and signed by the jump direction, then average the paths over all jumps. The eight days are pooled: 567 perpetual jumps and 677 spot jumps.
+
+\subsection{Results}
+
+Figure~\ref{fig:leadlag} shows the cross-correlation profile on 8 November. The contemporaneous correlation dominates ($\rho(0) = 0.70$ at 100\,ms), but the profile is clearly asymmetric: $\rho(+1) = 0.24$ when the perpetual leads by 100\,ms, against $\rho(-1) = 0.08$ when the spot leads.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{leadlag.png}
+  \caption{Cross-correlation of BTCUSDT perpetual and spot returns as a function of the lag, on 100\,ms and 10\,ms grids, 8 November 2026. Positive lags correspond to the perpetual leading the spot.}
+  \label{fig:leadlag}
+\end{figure}
+
+Table~\ref{tab:leadlag_days} reports the statistics for each of the eight days. The lead-lag ratio is above 1 on every day, between 2.5 and 5.1 at 100\,ms and between 2.7 and 7.3 at 10\,ms. The asymmetry is therefore not specific to a single day.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Lead-lag statistics per day (BTCUSDT, 2026). $\rho(-1)$, $\rho(0)$ and $\rho(+1)$ are on the 100\,ms grid; LLR is the lead-lag ratio. Jumps are returns above 3\bp{} in 10\,ms.}
+  \label{tab:leadlag_days}
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{lccccccc}
+    \hline
+    \textbf{Day} & $\rho(-1)$ & $\rho(0)$ & $\rho(+1)$ & \textbf{LLR 100\,ms} & \textbf{LLR 10\,ms} & \textbf{Perp jumps} & \textbf{Spot jumps} \\
+    \hline
+    1 Nov & 0.050 & 0.694 & 0.124 & 4.99 & 7.33 & 22 & 8 \\
+    2 Nov & 0.149 & 0.655 & 0.228 & 2.54 & 2.75 & 31 & 22 \\
+    3 Nov & 0.132 & 0.628 & 0.224 & 3.04 & 2.89 & 23 & 76 \\
+    4 Nov & 0.117 & 0.671 & 0.224 & 3.86 & 3.43 & 125 & 149 \\
+    5 Nov & 0.132 & 0.660 & 0.240 & 3.91 & 2.74 & 153 & 193 \\
+    6 Nov & 0.153 & 0.649 & 0.217 & 2.59 & 2.79 & 74 & 88 \\
+    7 Nov & 0.066 & 0.639 & 0.161 & 5.12 & 3.79 & 14 & 14 \\
+    8 Nov & 0.084 & 0.701 & 0.238 & 2.86 & 2.93 & 125 & 127 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+The event study (Figure~\ref{fig:multiday}) tells the same story in a more intuitive way. After a perpetual jump of about 4.5\bp, the spot has moved 1.5\bp{} in the same 10\,ms interval, about 3.0\bp{} after 10\,ms and 3.4\bp{} after 50\,ms, after which both paths are flat. Conversely, in the 200\,ms \emph{before} a spot jump, the perpetual had already moved about 1.6\bp{} in the direction of the jump, while the spot moves only about 0.5\bp{} before a perpetual jump. Information therefore tends to appear in the perpetual first, and the spot catches up within a few tens of milliseconds.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{multiday.png}
+  \caption{Left: lead-lag ratio per day on the 100\,ms grid (dashed line: ratio of 1, no leader). Middle and right: average signed paths of perpetual and spot prices around perpetual jumps and spot jumps, eight days pooled.}
+  \label{fig:multiday}
+\end{figure}
+
+\subsection{Limits}
+
+The result is a robust \emph{descriptive} relation on trade prices; it is not evidence of an exploitable opportunity. Three caveats matter.
+\begin{itemize}
+  \item \textbf{Non-synchronous trading.} Between two trades, the grid price is the last trade price. The market that trades less often mechanically appears to lag, which can inflate the ratio \citep{Epps1979, LoMacKinlay1990, HayashiYoshida2005}. A test on shifted or permuted series and a measurement on best bid and ask quotes would address this; neither was carried out.
+  \item \textbf{Clock alignment.} Spot and perpetual run on separate matching engines. The alignment of their timestamps at the millisecond level was not verified.
+  \item \textbf{No costs or latency.} No fees, latency or executable prices are taken into account. The sample covers eight consecutive days, one instrument and one venue.
+\end{itemize}
